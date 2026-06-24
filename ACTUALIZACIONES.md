@@ -78,6 +78,15 @@ También hay un botón **"Buscar actualizaciones"** en ⚙️ Configuración.
 
 ## Plantilla de `latest.json`
 
+> ⚠️ **El `latest.json` debe guardarse en UTF-8 SIN BOM.** Si lo creas con
+> PowerShell usando `Set-Content -Encoding utf8` (en Windows PowerShell 5.1) se
+> añade un BOM invisible al principio y la app falla con
+> *"error decoding response body"*. Para escribirlo sin BOM:
+> ```powershell
+> [System.IO.File]::WriteAllText($ruta, $contenido, (New-Object System.Text.UTF8Encoding($false)))
+> ```
+> (o usa cualquier editor que guarde en "UTF-8" a secas, no "UTF-8 con BOM").
+
 Pega el contenido del archivo `-setup.exe.sig` dentro de `"signature"`, y ajusta
 versión, fecha, notas y la URL del `-setup.exe`:
 
