@@ -6,7 +6,31 @@
     <title>Gestor de Publicaciones PDF</title>
   </head>
   <body data-tema="claro">
-    <div id="app">
+    <!-- Pantalla de acceso (login). Se muestra antes que la app. -->
+    <div id="login-screen" class="login-screen">
+      <div class="login-box">
+        <h1 class="login-title">Gestor de Publicaciones PDF</h1>
+        <p id="login-msg" class="login-msg">Introduce tu contraseña para acceder</p>
+        <input
+          id="login-pass"
+          type="password"
+          class="login-input"
+          placeholder="Contraseña"
+          autocomplete="off"
+        />
+        <input
+          id="login-pass2"
+          type="password"
+          class="login-input hidden"
+          placeholder="Repite la contraseña"
+          autocomplete="off"
+        />
+        <div id="login-error" class="login-error"></div>
+        <button id="login-btn" class="btn-primary login-btn">Entrar</button>
+      </div>
+    </div>
+
+    <div id="app" class="app-hidden">
       <!-- Barra superior -->
       <header class="top-bar">
         <h1 class="title">Biblioteca de PDFs</h1>

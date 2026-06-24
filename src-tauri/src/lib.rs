@@ -320,6 +320,72 @@ fn save_settings(app: AppHandle, settings: serde_json::Value) -> Result<(), Stri
 }
 
 // ---------------------------------------------------------------------------
+// Comandos: autenticación (contraseña de acceso)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Auth {
+    salt: String,
+    hash: String,
+}
+
+fn auth_file(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(data_dir(app)?.join("auth.json"))
+}
+
+/// Hash de la contraseña: SHA-256 de (salt + contraseña), en hexadecimal.
+fn hash_password(password: &str, salt: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(salt.as_bytes());
+    hasher.update(password.as_bytes());
+    hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// ¿Hay ya una contraseña configurada en este equipo?
+#[tauri::command]
+fn has_password(app: AppHandle) -> Result<bool, String> {
+    Ok(auth_file(&app)?.exists())
+}
+
+/// Crea/restablece la contraseña de acceso. Guarda solo el hash con sal,
+/// nunca la contraseña en claro.
+#[tauri::command]
+fn set_password(app: AppHandle, password: String) -> Result<(), String> {
+    if password.trim().is_empty() {
+        return Err("La contraseña no puede estar vacía.".into());
+    }
+    // Sal aleatoria de 16 bytes (hex).
+    let mut salt_bytes = [0u8; 16];
+    getrandom::getrandom(&mut salt_bytes).map_err(|e| e.to_string())?;
+    let salt: String = salt_bytes.iter().map(|b| format!("{b:02x}")).collect();
+
+    let auth = Auth {
+        hash: hash_password(&password, &salt),
+        salt,
+    };
+    let json = serde_json::to_string_pretty(&auth).map_err(|e| e.to_string())?;
+    fs::write(auth_file(&app)?, json).map_err(|e| e.to_string())
+}
+
+/// Comprueba si la contraseña dada coincide con la guardada.
+#[tauri::command]
+fn verify_password(app: AppHandle, password: String) -> Result<bool, String> {
+    let path = auth_file(&app)?;
+    if !path.exists() {
+        return Ok(false);
+    }
+    let content = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let auth: Auth =
+        serde_json::from_str(&content).map_err(|e| format!("auth.json inválido: {e}"))?;
+    Ok(hash_password(&password, &auth.salt) == auth.hash)
+}
+
+// ---------------------------------------------------------------------------
 // Comandos: conexión a internet
 // ---------------------------------------------------------------------------
 
@@ -375,6 +441,9 @@ pub fn run() {
             load_settings,
             save_settings,
             check_internet,
+            has_password,
+            set_password,
+            verify_password,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación Tauri");

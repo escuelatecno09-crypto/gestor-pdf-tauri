@@ -354,6 +354,63 @@ tbody tr {
 }
 
 /* ---------------------------------------------------------------------------
+   Pantalla de acceso (login)
+--------------------------------------------------------------------------- */
+.app-hidden,
+.hidden {
+  display: none !important;
+}
+.login-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+}
+.login-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 320px;
+  max-width: 80vw;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+}
+.login-title {
+  margin: 0;
+  font-size: 1.15em;
+  text-align: center;
+  color: var(--text);
+}
+.login-msg {
+  margin: 0;
+  font-size: 0.9em;
+  color: var(--muted);
+  text-align: center;
+}
+.login-input {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 1em;
+}
+.login-error {
+  min-height: 1.1em;
+  font-size: 0.85em;
+  color: #c0392b;
+  text-align: center;
+}
+.login-btn {
+  padding: 10px;
+  font-size: 1em;
+}
+
+/* ---------------------------------------------------------------------------
    Actualización
 --------------------------------------------------------------------------- */
 .update-check-btn {

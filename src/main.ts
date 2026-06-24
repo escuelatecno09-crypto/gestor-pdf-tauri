@@ -585,6 +585,90 @@ async function init(): Promise<void> {
   void checkForUpdates(true);
 }
 
-init().catch((err) => {
+// ---------------------------------------------------------------------------
+// Pantalla de acceso (login) — se ejecuta antes de cargar la app
+// ---------------------------------------------------------------------------
+async function startAuthGate(): Promise<void> {
+  // Aplica el tema guardado también a la pantalla de login.
+  try {
+    await loadAndApplySettings();
+  } catch {
+    /* sin settings todavía: se usa el tema por defecto */
+  }
+
+  const screen = $("#login-screen");
+  const pass = $("#login-pass") as HTMLInputElement;
+  const pass2 = $("#login-pass2") as HTMLInputElement;
+  const msg = $("#login-msg");
+  const errorEl = $("#login-error");
+  const btn = $("#login-btn") as HTMLButtonElement;
+
+  const isFirstTime = !(await invoke<boolean>("has_password"));
+
+  if (isFirstTime) {
+    msg.textContent = "Crea una contraseña para proteger tus datos";
+    pass.placeholder = "Nueva contraseña";
+    pass2.classList.remove("hidden");
+    btn.textContent = "Crear contraseña";
+  }
+
+  async function unlock(): Promise<void> {
+    screen.classList.add("hidden");
+    $("#app").classList.remove("app-hidden");
+    await init();
+  }
+
+  async function attempt(): Promise<void> {
+    errorEl.textContent = "";
+    const p = pass.value;
+    if (!p) {
+      errorEl.textContent = "Introduce una contraseña.";
+      return;
+    }
+
+    if (isFirstTime) {
+      if (p.length < 4) {
+        errorEl.textContent = "Usa al menos 4 caracteres.";
+        return;
+      }
+      if (p !== pass2.value) {
+        errorEl.textContent = "Las contraseñas no coinciden.";
+        return;
+      }
+      try {
+        await invoke("set_password", { password: p });
+      } catch (e) {
+        errorEl.textContent = `Error: ${e}`;
+        return;
+      }
+      await unlock();
+    } else {
+      let ok = false;
+      try {
+        ok = await invoke<boolean>("verify_password", { password: p });
+      } catch (e) {
+        errorEl.textContent = `Error: ${e}`;
+        return;
+      }
+      if (!ok) {
+        errorEl.textContent = "Contraseña incorrecta.";
+        pass.value = "";
+        pass.focus();
+        return;
+      }
+      await unlock();
+    }
+  }
+
+  btn.addEventListener("click", () => void attempt());
+  [pass, pass2].forEach((el) =>
+    el.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") void attempt();
+    })
+  );
+  pass.focus();
+}
+
+startAuthGate().catch((err) => {
   document.body.innerHTML = `<pre style="padding:20px">Error al iniciar: ${err}</pre>`;
 });
