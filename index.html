@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gestor de Publicaciones PDF</title>
+  </head>
+  <body data-tema="claro">
+    <div id="app">
+      <!-- Barra superior -->
+      <header class="top-bar">
+        <h1 class="title">Biblioteca de PDFs</h1>
+        <button id="btn-settings" class="icon-btn" title="Abrir configuración">⚙️</button>
+      </header>
+
+      <!-- Contenido principal -->
+      <main class="content">
+        <!-- Columna izquierda: tabla + búsqueda -->
+        <section class="left-column">
+          <input
+            id="search"
+            class="search"
+            type="text"
+            placeholder="Buscar PDF por nombre o comentario..."
+          />
+          <div class="table-wrap">
+            <table id="tabla">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Número</th>
+                  <th>Comentario</th>
+                  <th>Stock</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Columna central: botones de acción -->
+        <nav class="btn-column">
+          <button id="btn-add" class="tool-btn" title="Añadir PDF">➕</button>
+          <button id="btn-delete" class="tool-btn" title="Eliminar selección">🗑️</button>
+          <button id="btn-import" class="tool-btn" title="Importar biblioteca">📥</button>
+          <button id="btn-export" class="tool-btn" title="Exportar biblioteca">📤</button>
+          <button id="btn-save" class="tool-btn" title="Guardar cambios">💾</button>
+        </nav>
+
+        <!-- Columna derecha: previsualización -->
+        <section class="right-column">
+          <div id="preview-status" class="preview-status">
+            Selecciona 1 o más PDFs para previsualizar
+          </div>
+          <div id="preview" class="preview-grid"></div>
+        </section>
+      </main>
+
+      <!-- Barra inferior: asignación de metadatos -->
+      <footer class="bottom-bar">
+        <input id="in-numero" type="text" placeholder="Número" class="meta-num" />
+        <input id="in-stock" type="text" placeholder="Stock" class="meta-num" />
+        <input id="in-comentario" type="text" placeholder="Comentario o descripción" class="meta-comment" />
+        <button id="btn-assign">Asignar a selección</button>
+      </footer>
+    </div>
+
+    <!-- Modal: configuración -->
+    <div id="settings-modal" class="modal hidden">
+      <div class="modal-box">
+        <h2>Configuración</h2>
+        <label>
+          Tema
+          <select id="set-tema">
+            <option value="claro">Claro</option>
+            <option value="oscuro">Oscuro</option>
+          </select>
+        </label>
+        <label>
+          Color de texto
+          <input id="set-color" type="color" value="#000000" />
+        </label>
+        <label>
+          Tamaño de fuente
+          <input id="set-tamano" type="number" min="8" max="24" value="12" />
+        </label>
+        <button id="btn-check-update" class="btn-secondary update-check-btn">
+          Buscar actualizaciones
+        </button>
+        <div class="modal-actions">
+          <button id="set-cancel" class="btn-secondary">Cancelar</button>
+          <button id="set-ok" class="btn-primary">Aplicar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: confirmación de conflictos de guardado -->
+    <div id="conflict-modal" class="modal hidden">
+      <div class="modal-box wide">
+        <h2>Cambios en metadatos</h2>
+        <p class="modal-help">
+          Estos PDFs ya están guardados con otros metadatos. Marca los que
+          quieras <strong>sobrescribir</strong>. Los no marcados conservarán lo
+          guardado.
+        </p>
+        <div id="conflict-list" class="conflict-list"></div>
+        <div class="modal-actions">
+          <button id="conflict-none" class="btn-secondary">Conservar todo</button>
+          <button id="conflict-all" class="btn-secondary">Marcar todos</button>
+          <button id="conflict-save" class="btn-primary">Guardar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Overlay: vista ampliada de un PDF -->
+    <div id="zoom-overlay" class="zoom-overlay hidden">
+      <div id="zoom-content" class="zoom-content"></div>
+    </div>
+
+    <!-- Modal: actualización disponible -->
+    <div id="update-modal" class="modal hidden">
+      <div class="modal-box">
+        <h2>Actualización disponible</h2>
+        <p class="modal-help">
+          Hay una versión nueva de la aplicación
+          (<strong id="update-version">—</strong>). ¿Quieres instalarla ahora?
+        </p>
+        <div id="update-notes" class="update-notes"></div>
+        <div id="update-progress" class="update-progress hidden">
+          <div id="update-bar" class="update-bar"></div>
+        </div>
+        <div id="update-status" class="update-status"></div>
+        <div class="modal-actions">
+          <button id="update-later" class="btn-secondary">Más tarde</button>
+          <button id="update-now" class="btn-primary">Instalar y reiniciar</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

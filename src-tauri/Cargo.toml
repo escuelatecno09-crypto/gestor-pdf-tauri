@@ -1,0 +1,26 @@
+[package]
+name = "gestor-pdf"
+version = "0.1.0"
+description = "Gestor de Publicaciones PDF"
+authors = ["escue"]
+edition = "2021"
+
+[lib]
+name = "gestor_pdf_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = "0.4"
+
+# Actualización automática (descarga firmada desde GitHub Releases) y
+# reinicio de la app tras instalar la actualización.
+[target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"

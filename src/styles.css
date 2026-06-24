@@ -1,0 +1,405 @@
+/* ---------------------------------------------------------------------------
+   Variables de tema (claro / oscuro). Se cambian con [data-tema] en <body>.
+--------------------------------------------------------------------------- */
+:root {
+  --bg: #e8e8e8;
+  --surface: #ffffff;
+  --surface-alt: #f0f0f0;
+  --text: #000000;
+  --muted: #555555;
+  --border: #cccccc;
+  --btn-bg: #b3b3b3;
+  --btn-hover: #d6d6d6;
+  --accent: #0078d4;
+  --header-bg: #eaeaea;
+  --user-text: #000000;
+  --user-size: 12pt;
+}
+
+body[data-tema="oscuro"] {
+  --bg: #1e1e1e;
+  --surface: #2a2a2a;
+  --surface-alt: #242424;
+  --text: #ffffff;
+  --muted: #aaaaaa;
+  --border: #3c3c3c;
+  --btn-bg: #2a2a2a;
+  --btn-hover: #333333;
+  --accent: #3399ff;
+  --header-bg: #2b2b2b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--user-text, var(--text));
+  font-size: var(--user-size, 12pt);
+  user-select: none;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* ---------------------------------------------------------------------------
+   Barra superior
+--------------------------------------------------------------------------- */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--border);
+}
+.title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: bold;
+}
+.icon-btn {
+  font-size: 18px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+.icon-btn:hover {
+  background: var(--btn-hover);
+}
+
+/* ---------------------------------------------------------------------------
+   Contenido principal: 3 columnas
+--------------------------------------------------------------------------- */
+.content {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 10px;
+  gap: 10px;
+}
+
+.left-column {
+  display: flex;
+  flex-direction: column;
+  flex: 3;
+  min-width: 0;
+  gap: 8px;
+}
+
+.search {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1em;
+}
+
+.table-wrap {
+  flex: 1;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  background: var(--header-bg);
+  color: var(--text);
+  font-weight: bold;
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+tbody td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+tbody tr:nth-child(even) {
+  background: var(--surface-alt);
+}
+tbody tr.selected {
+  background: var(--accent);
+  color: #ffffff;
+}
+tbody tr {
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------------------
+   Columna central de botones
+--------------------------------------------------------------------------- */
+.btn-column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+.tool-btn {
+  width: 40px;
+  height: 40px;
+  font-size: 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--btn-bg);
+  color: var(--text);
+  cursor: pointer;
+}
+.tool-btn:hover {
+  background: var(--btn-hover);
+  border-color: var(--accent);
+}
+
+/* ---------------------------------------------------------------------------
+   Columna derecha: previsualización
+--------------------------------------------------------------------------- */
+.right-column {
+  display: flex;
+  flex-direction: column;
+  flex: 5;
+  min-width: 0;
+  gap: 8px;
+}
+.preview-status {
+  text-align: center;
+  padding: 8px;
+  background: var(--surface-alt);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 0.95em;
+}
+.preview-grid {
+  flex: 1;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 15px;
+  padding: 10px;
+  align-content: start;
+}
+.thumb-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.thumb-canvas {
+  max-width: 100%;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  border-radius: 4px;
+  cursor: zoom-in;
+}
+.thumb-name {
+  font-size: 0.8em;
+  color: var(--muted);
+  text-align: center;
+  word-break: break-word;
+}
+.thumb-error {
+  color: #d32f2f;
+  background: #ffebee;
+  padding: 8px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+/* ---------------------------------------------------------------------------
+   Barra inferior
+--------------------------------------------------------------------------- */
+.bottom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px;
+  border-top: 1px solid var(--border);
+  background: var(--header-bg);
+}
+.bottom-bar input {
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+.meta-num {
+  width: 90px;
+}
+.meta-comment {
+  min-width: 320px;
+}
+.bottom-bar button,
+.btn-primary,
+.btn-secondary {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  background: var(--btn-bg);
+  color: var(--text);
+}
+.btn-primary {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+.bottom-bar button:hover,
+.btn-primary:hover,
+.btn-secondary:hover {
+  filter: brightness(1.08);
+}
+
+/* ---------------------------------------------------------------------------
+   Modales
+--------------------------------------------------------------------------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+.modal.hidden,
+.zoom-overlay.hidden {
+  display: none;
+}
+.modal-box {
+  background: var(--surface);
+  color: var(--text);
+  padding: 20px;
+  border-radius: 10px;
+  min-width: 320px;
+  max-width: 90vw;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.modal-box.wide {
+  min-width: 520px;
+  max-height: 80vh;
+}
+.modal-box h2 {
+  margin: 0;
+}
+.modal-box label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.modal-box select,
+.modal-box input[type="number"] {
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+}
+.modal-help {
+  font-size: 0.9em;
+  color: var(--muted);
+  margin: 0;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+.conflict-list {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 50vh;
+}
+.conflict-row {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.conflict-row .cdetail {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.conflict-row .cname {
+  font-weight: bold;
+}
+
+/* ---------------------------------------------------------------------------
+   Actualización
+--------------------------------------------------------------------------- */
+.update-check-btn {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.update-notes {
+  font-size: 0.85em;
+  color: var(--muted);
+  white-space: pre-wrap;
+  max-height: 30vh;
+  overflow: auto;
+}
+.update-progress {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--border);
+  overflow: hidden;
+}
+.update-bar {
+  height: 100%;
+  width: 0%;
+  background: #2f7d31;
+  transition: width 0.15s ease;
+}
+.update-status {
+  font-size: 0.85em;
+  color: var(--muted);
+  min-height: 1.2em;
+}
+
+/* ---------------------------------------------------------------------------
+   Vista ampliada (zoom)
+--------------------------------------------------------------------------- */
+.zoom-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  overflow: auto;
+  cursor: zoom-out;
+}
+.zoom-content canvas {
+  background: #ffffff;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.6);
+}

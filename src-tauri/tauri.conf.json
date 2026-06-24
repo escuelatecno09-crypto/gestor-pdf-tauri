@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Gestor de Publicaciones PDF",
+  "version": "0.1.0",
+  "identifier": "com.escue.gestorpdf",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Gestor de Publicaciones PDF",
+        "width": 1200,
+        "height": 700,
+        "minWidth": 800,
+        "minHeight": 500
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM5RTZGMDZENjBGNzcyRUIKUldUcmN2ZGdiZkRtT2Mvb2tTVS9mOHpUenp2UVdTY1pJTmE1bi9KYkd1K2RrekRadk1JZlNZVmsK",
+      "endpoints": [
+        "https://github.com/escuelatecno09-crypto/gestor-pdf-tauri/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}
