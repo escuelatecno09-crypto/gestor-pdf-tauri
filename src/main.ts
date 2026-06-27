@@ -222,6 +222,7 @@ async function addPdf(): Promise<void> {
       }
     }
     renderTable();
+    await saveLibrary(); // guardado automático de los PDFs nuevos
   } catch (err) {
     alert(`No se pudo añadir el PDF: ${err}`);
   }
@@ -245,7 +246,7 @@ async function deletePdf(): Promise<void> {
   }
 }
 
-function assignMeta(): void {
+async function assignMeta(): Promise<void> {
   const numero = ($("#in-numero") as HTMLInputElement).value;
   const stock = ($("#in-stock") as HTMLInputElement).value;
   const comentario = ($("#in-comentario") as HTMLInputElement).value;
@@ -265,6 +266,9 @@ function assignMeta(): void {
     ($(s) as HTMLInputElement).value = "";
   });
   renderTable();
+  // Guardado automático: si algún PDF ya guardado cambia de datos, saveLibrary
+  // detecta el conflicto y abre el modal preguntando cuáles sobrescribir.
+  await saveLibrary();
 }
 
 // ---------------------------------------------------------------------------
@@ -602,71 +606,153 @@ async function startAuthGate(): Promise<void> {
   const msg = $("#login-msg");
   const errorEl = $("#login-error");
   const btn = $("#login-btn") as HTMLButtonElement;
+  const fpBox = $("#login-fp");
+  const fpIcon = $("#fp-icon");
 
-  const isFirstTime = !(await invoke<boolean>("has_password"));
-
-  if (isFirstTime) {
-    msg.textContent = "Crea una contraseña para proteger tus datos";
-    pass.placeholder = "Nueva contraseña";
-    pass2.classList.remove("hidden");
-    btn.textContent = "Crear contraseña";
-  }
-
-  async function unlock(): Promise<void> {
+  const unlock = async (): Promise<void> => {
     screen.classList.add("hidden");
     $("#app").classList.remove("app-hidden");
     await init();
-  }
+  };
 
-  async function attempt(): Promise<void> {
+  // Acceso por contraseña (sin lector de huella, o como alternativa).
+  const setupPasswordFlow = async (): Promise<void> => {
+    fpBox.classList.add("hidden");
+    pass.classList.remove("hidden");
+    btn.classList.remove("hidden");
     errorEl.textContent = "";
-    const p = pass.value;
-    if (!p) {
-      errorEl.textContent = "Introduce una contraseña.";
-      return;
+
+    const isFirstTime = !(await invoke<boolean>("has_password"));
+    if (isFirstTime) {
+      msg.textContent = "Crea una contraseña para proteger tus datos";
+      pass.placeholder = "Nueva contraseña";
+      pass2.classList.remove("hidden");
+      btn.textContent = "Crear contraseña";
+    } else {
+      msg.textContent = "Introduce tu contraseña para acceder";
+      pass.placeholder = "Contraseña";
+      pass2.classList.add("hidden");
+      btn.textContent = "Entrar";
     }
 
-    if (isFirstTime) {
-      if (p.length < 4) {
-        errorEl.textContent = "Usa al menos 4 caracteres.";
+    const attempt = async (): Promise<void> => {
+      errorEl.textContent = "";
+      const p = pass.value;
+      if (!p) {
+        errorEl.textContent = "Introduce una contraseña.";
         return;
       }
-      if (p !== pass2.value) {
-        errorEl.textContent = "Las contraseñas no coinciden.";
-        return;
+      if (isFirstTime) {
+        if (p.length < 4) {
+          errorEl.textContent = "Usa al menos 4 caracteres.";
+          return;
+        }
+        if (p !== pass2.value) {
+          errorEl.textContent = "Las contraseñas no coinciden.";
+          return;
+        }
+        try {
+          await invoke("set_password", { password: p });
+        } catch (e) {
+          errorEl.textContent = `Error: ${e}`;
+          return;
+        }
+        await unlock();
+      } else {
+        let ok = false;
+        try {
+          ok = await invoke<boolean>("verify_password", { password: p });
+        } catch (e) {
+          errorEl.textContent = `Error: ${e}`;
+          return;
+        }
+        if (!ok) {
+          errorEl.textContent = "Contraseña incorrecta.";
+          pass.value = "";
+          pass.focus();
+          return;
+        }
+        await unlock();
       }
-      try {
-        await invoke("set_password", { password: p });
-      } catch (e) {
-        errorEl.textContent = `Error: ${e}`;
-        return;
-      }
-      await unlock();
-    } else {
-      let ok = false;
-      try {
-        ok = await invoke<boolean>("verify_password", { password: p });
-      } catch (e) {
-        errorEl.textContent = `Error: ${e}`;
-        return;
-      }
-      if (!ok) {
-        errorEl.textContent = "Contraseña incorrecta.";
-        pass.value = "";
-        pass.focus();
-        return;
-      }
-      await unlock();
-    }
+    };
+
+    btn.onclick = () => void attempt();
+    pass.onkeydown = (ev) => {
+      if (ev.key === "Enter") void attempt();
+    };
+    pass2.onkeydown = (ev) => {
+      if (ev.key === "Enter") void attempt();
+    };
+    pass.focus();
+  };
+
+  // ¿Hay un lector de huella físico? Si no, contraseña directa (sin diálogos).
+  let hasFingerprint = false;
+  try {
+    hasFingerprint = await invoke<boolean>("biometric_available");
+  } catch {
+    hasFingerprint = false;
   }
 
-  btn.addEventListener("click", () => void attempt());
-  [pass, pass2].forEach((el) =>
-    el.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter") void attempt();
-    })
-  );
-  pass.focus();
+  if (!hasFingerprint) {
+    await setupPasswordFlow();
+    return;
+  }
+
+  // Hay lector: animación de huella + escaneo en bucle (sin diálogo de Windows).
+  pass.classList.add("hidden");
+  pass2.classList.add("hidden");
+  btn.classList.add("hidden");
+  fpBox.classList.remove("hidden");
+  msg.textContent = "Pon tu dedo en el lector de huella";
+
+  let stopped = false;
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const MAX_INTENTOS = 3;
+  let fallos = 0;
+
+  const scanLoop = async (): Promise<void> => {
+    while (!stopped) {
+      fpIcon.classList.remove("error", "success");
+      errorEl.textContent = "";
+      msg.textContent = "Pon tu dedo en el lector de huella";
+
+      let fallo = false;
+      try {
+        // Bloquea hasta que se pone el dedo en el lector.
+        const ok = await invoke<boolean>("biometric_verify");
+        if (stopped) return;
+        if (ok) {
+          fpIcon.classList.add("success");
+          msg.textContent = "¡Huella reconocida!";
+          await sleep(650);
+          await unlock();
+          return;
+        }
+        fallo = true;
+      } catch (e) {
+        if (stopped) return;
+        fallo = true;
+        errorEl.textContent = `${e}`;
+      }
+
+      if (fallo) {
+        fallos++;
+        fpIcon.classList.add("error");
+        // Tras 3 intentos fallidos, pasa solo a la contraseña.
+        if (fallos >= MAX_INTENTOS) {
+          msg.textContent = "Demasiados intentos. Usa tu contraseña.";
+          await sleep(1100);
+          stopped = true;
+          await setupPasswordFlow();
+          return;
+        }
+        msg.textContent = `Huella no reconocida (intento ${fallos} de ${MAX_INTENTOS}).`;
+        await sleep(900);
+      }
+    }
+  };
+  void scanLoop();
 }
 
 startAuthGate().catch((err) => {

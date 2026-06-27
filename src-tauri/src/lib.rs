@@ -386,6 +386,112 @@ fn verify_password(app: AppHandle, password: String) -> Result<bool, String> {
 }
 
 // ---------------------------------------------------------------------------
+// Comandos: huella dactilar (Windows Biometric Framework / WinBio)
+// ---------------------------------------------------------------------------
+
+// Tipo de factor biométrico = huella dactilar, y banderas por defecto de WinBio.
+#[cfg(windows)]
+const WINBIO_TYPE_FINGERPRINT: u32 = 0x0000_0008;
+#[cfg(windows)]
+const WINBIO_FLAG_DEFAULT: u32 = 0x0000_0000;
+
+/// ¿Hay un LECTOR DE HUELLA físico en este equipo? Detecta el sensor de huella
+/// en concreto (NO el PIN de Windows Hello). Si es `false`, la app va directa a
+/// la contraseña sin mostrar ningún diálogo de Windows.
+#[cfg(windows)]
+#[tauri::command]
+async fn biometric_available() -> bool {
+    tauri::async_runtime::spawn_blocking(|| {
+        use windows::Win32::Devices::BiometricFramework::{
+            WinBioEnumBiometricUnits, WinBioFree, WINBIO_UNIT_SCHEMA,
+        };
+        unsafe {
+            let mut units: *mut WINBIO_UNIT_SCHEMA = std::ptr::null_mut();
+            let mut count: usize = 0;
+            let ok = WinBioEnumBiometricUnits(
+                WINBIO_TYPE_FINGERPRINT,
+                &mut units as *mut *mut WINBIO_UNIT_SCHEMA,
+                &mut count as *mut usize,
+            )
+            .is_ok();
+            if !units.is_null() {
+                let _ = WinBioFree(units as *const core::ffi::c_void);
+            }
+            ok && count > 0
+        }
+    })
+    .await
+    .unwrap_or(false)
+}
+
+/// Captura una huella con el lector (SIN diálogo de Windows) y devuelve `true`
+/// si coincide con una huella registrada en el equipo. Bloquea hasta que se
+/// pone el dedo. `Ok(false)` = huella no reconocida o mala lectura (reintentar);
+/// `Err` = fallo real del lector.
+#[cfg(windows)]
+#[tauri::command]
+async fn biometric_verify() -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(|| -> Result<bool, String> {
+        use windows::Win32::Devices::BiometricFramework::{
+            WinBioCloseSession, WinBioIdentify, WinBioOpenSession, WINBIO_E_BAD_CAPTURE,
+            WINBIO_E_UNKNOWN_ID, WINBIO_IDENTITY, WINBIO_POOL_SYSTEM,
+        };
+        unsafe {
+            let session = WinBioOpenSession(
+                WINBIO_TYPE_FINGERPRINT,
+                WINBIO_POOL_SYSTEM,
+                WINBIO_FLAG_DEFAULT,
+                None,
+                None,
+            )
+            .map_err(|e| format!("No se pudo abrir el lector de huella: {e}"))?;
+
+            let mut unit_id: u32 = 0;
+            let mut identity: WINBIO_IDENTITY = std::mem::zeroed();
+            let mut subfactor: u8 = 0;
+            let mut reject: u32 = 0;
+
+            let result = WinBioIdentify(
+                session,
+                Some(&mut unit_id as *mut u32),
+                Some(&mut identity as *mut WINBIO_IDENTITY),
+                Some(&mut subfactor as *mut u8),
+                Some(&mut reject as *mut u32),
+            );
+
+            let _ = WinBioCloseSession(session);
+
+            match result {
+                Ok(_) => Ok(true), // huella reconocida
+                Err(e) => {
+                    let code = e.code();
+                    if code == WINBIO_E_UNKNOWN_ID || code == WINBIO_E_BAD_CAPTURE {
+                        Ok(false) // no reconocida / mala lectura: reintentar
+                    } else {
+                        Err(format!("Error del lector de huella: {e}"))
+                    }
+                }
+            }
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// Fuera de Windows no hay lector de huella: la app usará contraseña.
+#[cfg(not(windows))]
+#[tauri::command]
+async fn biometric_available() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+async fn biometric_verify() -> Result<bool, String> {
+    Ok(false)
+}
+
+// ---------------------------------------------------------------------------
 // Comandos: conexión a internet
 // ---------------------------------------------------------------------------
 
@@ -444,6 +550,8 @@ pub fn run() {
             has_password,
             set_password,
             verify_password,
+            biometric_available,
+            biometric_verify,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación Tauri");

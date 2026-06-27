@@ -51,6 +51,27 @@ body {
 }
 
 /* ---------------------------------------------------------------------------
+   Soporte táctil (pantalla táctil): respuesta inmediata al tocar y
+   realimentación visual al pulsar.
+--------------------------------------------------------------------------- */
+button,
+input,
+select,
+tbody tr,
+.thumb-canvas,
+.conflict-row,
+.login-input {
+  touch-action: manipulation;
+}
+button:active,
+.tool-btn:active,
+.icon-btn:active,
+.btn-primary:active,
+.btn-secondary:active {
+  filter: brightness(0.9);
+}
+
+/* ---------------------------------------------------------------------------
    Barra superior
 --------------------------------------------------------------------------- */
 .top-bar {
@@ -92,7 +113,7 @@ body {
 .left-column {
   display: flex;
   flex-direction: column;
-  flex: 3;
+  flex: 4;
   min-width: 0;
   gap: 8px;
 }
@@ -129,12 +150,12 @@ thead th {
   border-bottom: 1px solid var(--border);
 }
 tbody td {
-  padding: 7px 8px;
+  padding: 10px 10px;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 240px;
+  max-width: 360px;
 }
 tbody tr:nth-child(even) {
   background: var(--surface-alt);
@@ -157,9 +178,9 @@ tbody tr {
   padding-top: 4px;
 }
 .tool-btn {
-  width: 40px;
-  height: 40px;
-  font-size: 18px;
+  width: 48px;
+  height: 48px;
+  font-size: 20px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--btn-bg);
@@ -253,7 +274,7 @@ tbody tr {
 .bottom-bar button,
 .btn-primary,
 .btn-secondary {
-  padding: 8px 14px;
+  padding: 10px 18px;
   border-radius: 6px;
   border: 1px solid var(--border);
   cursor: pointer;
@@ -410,6 +431,87 @@ tbody tr {
   font-size: 1em;
 }
 
+/* --- Huella dactilar --- */
+.login-fp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.fp-icon {
+  width: 120px;
+  height: 120px;
+  color: var(--accent);
+  animation: fp-pulse 1.4s ease-in-out infinite;
+}
+.fp-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* El check empieza oculto; aparece solo al reconocer la huella. */
+.fp-check {
+  opacity: 0;
+  transform-origin: center;
+}
+.fp-icon.success {
+  color: #2f9e44;
+  animation: none;
+}
+.fp-icon.success .fp-svg > g {
+  opacity: 0.2;
+}
+.fp-icon.success .fp-check {
+  opacity: 1;
+  animation: fp-pop 0.35s ease-out;
+}
+.fp-icon.error {
+  color: #c0392b;
+  animation: fp-shake 0.4s ease-in-out;
+}
+.fp-pass-link {
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 0.9em;
+  text-decoration: underline;
+  padding: 4px;
+}
+@keyframes fp-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+@keyframes fp-pop {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes fp-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-7px);
+  }
+  75% {
+    transform: translateX(7px);
+  }
+}
+
 /* ---------------------------------------------------------------------------
    Actualización
 --------------------------------------------------------------------------- */
@@ -450,13 +552,20 @@ tbody tr {
   inset: 0;
   background: rgba(0, 0, 0, 0.85);
   display: flex;
-  align-items: center;
-  justify-content: center;
   z-index: 200;
   overflow: auto;
   cursor: zoom-out;
 }
+/* margin:auto centra el PDF pero, cuando es más grande que la pantalla,
+   permite hacer scroll y ver TODO (arriba incluido). align-items:center
+   lo recortaba por el medio. */
+.zoom-content {
+  margin: auto;
+  padding: 24px;
+}
 .zoom-content canvas {
+  display: block;
   background: #ffffff;
   box-shadow: 0 0 20px rgba(0, 0, 0, 0.6);
+  cursor: default;
 }
