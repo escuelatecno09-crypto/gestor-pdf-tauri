@@ -10,4 +10,9 @@ src-tauri/gen/
 
 # Archivos de release (van a GitHub Releases, no al repositorio)
 release-files/
+
+# Logs temporales de compilación/ejecución
 build_log.txt
+dev_log*.txt
+vite_log.txt
+app_run_log.txt
