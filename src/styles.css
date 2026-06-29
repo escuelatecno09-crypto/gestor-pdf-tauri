@@ -478,6 +478,30 @@ tbody tr {
   text-decoration: underline;
   padding: 4px;
 }
+/* Indicador del gesto oculto (mantener Control derecho). */
+.fp-hold {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.fp-hold-track {
+  width: 80%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+.fp-hold-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+}
+.fp-hold-text {
+  font-size: 0.8em;
+  color: var(--muted);
+}
 @keyframes fp-pulse {
   0%,
   100% {

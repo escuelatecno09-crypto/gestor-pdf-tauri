@@ -699,60 +699,112 @@ async function startAuthGate(): Promise<void> {
     return;
   }
 
-  // Hay lector: animación de huella + escaneo en bucle (sin diálogo de Windows).
+  // Hay lector de huella: la verificación la hace Windows Hello (pide la huella;
+  // el PIN solo queda en "Más opciones"). Mantenemos la pantalla con el icono.
   pass.classList.add("hidden");
   pass2.classList.add("hidden");
   btn.classList.add("hidden");
   fpBox.classList.remove("hidden");
-  msg.textContent = "Pon tu dedo en el lector de huella";
+  msg.textContent = "Identifícate con tu huella";
 
   let stopped = false;
+  let ocupado = false;
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const MAX_INTENTOS = 3;
   let fallos = 0;
 
-  const scanLoop = async (): Promise<void> => {
-    while (!stopped) {
-      fpIcon.classList.remove("error", "success");
-      errorEl.textContent = "";
-      msg.textContent = "Pon tu dedo en el lector de huella";
+  // --- Gesto oculto: mantener Control DERECHO 5 s -> entrar con contraseña ---
+  // Salida de emergencia, sin ensuciar la pantalla con botones.
+  const fpHold = $("#fp-hold");
+  const fpHoldBar = $("#fp-hold-bar") as HTMLElement;
+  const HOLD_MS = 5000;
+  let holdTimer: number | undefined;
 
-      let fallo = false;
-      try {
-        // Bloquea hasta que se pone el dedo en el lector.
-        const ok = await invoke<boolean>("biometric_verify");
-        if (stopped) return;
-        if (ok) {
-          fpIcon.classList.add("success");
-          msg.textContent = "¡Huella reconocida!";
-          await sleep(650);
-          await unlock();
-          return;
-        }
-        fallo = true;
-      } catch (e) {
-        if (stopped) return;
-        fallo = true;
-        errorEl.textContent = `${e}`;
-      }
+  const cancelHold = (): void => {
+    if (holdTimer !== undefined) {
+      clearTimeout(holdTimer);
+      holdTimer = undefined;
+    }
+    fpHold.classList.add("hidden");
+    fpHoldBar.style.transition = "none";
+    fpHoldBar.style.width = "0%";
+  };
 
-      if (fallo) {
-        fallos++;
-        fpIcon.classList.add("error");
-        // Tras 3 intentos fallidos, pasa solo a la contraseña.
-        if (fallos >= MAX_INTENTOS) {
-          msg.textContent = "Demasiados intentos. Usa tu contraseña.";
-          await sleep(1100);
-          stopped = true;
-          await setupPasswordFlow();
-          return;
-        }
-        msg.textContent = `Huella no reconocida (intento ${fallos} de ${MAX_INTENTOS}).`;
-        await sleep(900);
+  const switchToPassword = async (): Promise<void> => {
+    if (stopped) return;
+    stopped = true;
+    cancelHold();
+    fpIcon.onclick = null;
+    window.removeEventListener("keydown", onKeyDown);
+    window.removeEventListener("keyup", onKeyUp);
+    await setupPasswordFlow();
+  };
+
+  const startHold = (): void => {
+    if (holdTimer !== undefined || stopped) return;
+    fpHold.classList.remove("hidden");
+    fpHoldBar.style.transition = "none";
+    fpHoldBar.style.width = "0%";
+    void fpHoldBar.offsetWidth; // reflow: reinicia la animación
+    fpHoldBar.style.transition = `width ${HOLD_MS}ms linear`;
+    fpHoldBar.style.width = "100%";
+    holdTimer = window.setTimeout(() => {
+      holdTimer = undefined;
+      void switchToPassword();
+    }, HOLD_MS);
+  };
+
+  const onKeyDown = (ev: KeyboardEvent): void => {
+    if (ev.code === "ControlRight" && !ev.repeat) startHold();
+  };
+  const onKeyUp = (ev: KeyboardEvent): void => {
+    if (ev.code === "ControlRight") cancelHold();
+  };
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+
+  // Lanza Windows Hello. Se dispara al abrir y al tocar el icono de huella.
+  const tryHello = async (): Promise<void> => {
+    if (stopped || ocupado) return;
+    ocupado = true;
+    fpIcon.classList.remove("error", "success");
+    errorEl.textContent = "";
+    msg.textContent = "Identifícate con tu huella";
+    try {
+      const ok = await invoke<boolean>("biometric_verify");
+      if (stopped) return;
+      if (ok) {
+        fpIcon.classList.add("success");
+        msg.textContent = "¡Huella reconocida!";
+        fpIcon.onclick = null;
+        window.removeEventListener("keydown", onKeyDown);
+        window.removeEventListener("keyup", onKeyUp);
+        await sleep(650);
+        await unlock();
+        return;
       }
+      fallos++;
+      fpIcon.classList.add("error");
+      if (fallos >= MAX_INTENTOS) {
+        msg.textContent = "Demasiados intentos. Usa tu contraseña.";
+        await sleep(1100);
+        await switchToPassword();
+        return;
+      }
+      msg.textContent = `No se completó (${fallos} de ${MAX_INTENTOS}). Toca la huella para reintentar.`;
+    } catch (e) {
+      if (stopped) return;
+      fpIcon.classList.add("error");
+      errorEl.textContent = `${e}`;
+      msg.textContent = "Toca la huella para reintentar o usa la contraseña.";
+    } finally {
+      ocupado = false;
     }
   };
-  void scanLoop();
+
+  fpIcon.style.cursor = "pointer";
+  fpIcon.onclick = () => void tryHello();
+  void tryHello(); // dispara Windows Hello al abrir
 }
 
 startAuthGate().catch((err) => {

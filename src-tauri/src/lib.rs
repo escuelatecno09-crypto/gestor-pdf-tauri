@@ -386,14 +386,25 @@ fn verify_password(app: AppHandle, password: String) -> Result<bool, String> {
 }
 
 // ---------------------------------------------------------------------------
-// Comandos: huella dactilar (Windows Biometric Framework / WinBio)
+// Comandos: huella dactilar (enfoque mixto WinBio + Windows Hello)
+//   - biometric_available: WinBio detecta el LECTOR físico.
+//   - biometric_verify: Windows Hello hace la verificación real (la captura
+//     propia de WinBio no funciona en sensores seguros).
 // ---------------------------------------------------------------------------
 
-// Tipo de factor biométrico = huella dactilar, y banderas por defecto de WinBio.
+// Tipo de factor biométrico = huella dactilar (para WinBio).
 #[cfg(windows)]
 const WINBIO_TYPE_FINGERPRINT: u32 = 0x0000_0008;
+
+/// Inicializa COM en MTA en el hilo actual. En MTA, esperar una operación WinRT
+/// con `.get()` bloquea sin colgarse (en el hilo principal STA daría deadlock).
 #[cfg(windows)]
-const WINBIO_FLAG_DEFAULT: u32 = 0x0000_0000;
+fn init_mta() {
+    use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+    }
+}
 
 /// ¿Hay un LECTOR DE HUELLA físico en este equipo? Detecta el sensor de huella
 /// en concreto (NO el PIN de Windows Hello). Si es `false`, la app va directa a
@@ -424,55 +435,38 @@ async fn biometric_available() -> bool {
     .unwrap_or(false)
 }
 
-/// Captura una huella con el lector (SIN diálogo de Windows) y devuelve `true`
-/// si coincide con una huella registrada en el equipo. Bloquea hasta que se
-/// pone el dedo. `Ok(false)` = huella no reconocida o mala lectura (reintentar);
-/// `Err` = fallo real del lector.
+/// Pide la huella mediante Windows Hello (anclado a la ventana de la app) y
+/// devuelve `true` si se verificó. El diálogo de Hello en un equipo con lector
+/// pide la huella como método principal (el PIN queda en "Más opciones").
+/// Se ejecuta en un hilo MTA para no congelar la interfaz.
 #[cfg(windows)]
 #[tauri::command]
-async fn biometric_verify() -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(|| -> Result<bool, String> {
-        use windows::Win32::Devices::BiometricFramework::{
-            WinBioCloseSession, WinBioIdentify, WinBioOpenSession, WINBIO_E_BAD_CAPTURE,
-            WINBIO_E_UNKNOWN_ID, WINBIO_IDENTITY, WINBIO_POOL_SYSTEM,
+async fn biometric_verify(window: tauri::WebviewWindow) -> Result<bool, String> {
+    let raw = window.hwnd().map_err(|e| e.to_string())?;
+    let hwnd_val = raw.0 as isize;
+
+    tauri::async_runtime::spawn_blocking(move || -> Result<bool, String> {
+        use windows::core::HSTRING;
+        use windows::Foundation::IAsyncOperation;
+        use windows::Security::Credentials::UI::{
+            UserConsentVerificationResult, UserConsentVerifier,
         };
-        unsafe {
-            let session = WinBioOpenSession(
-                WINBIO_TYPE_FINGERPRINT,
-                WINBIO_POOL_SYSTEM,
-                WINBIO_FLAG_DEFAULT,
-                None,
-                None,
-            )
-            .map_err(|e| format!("No se pudo abrir el lector de huella: {e}"))?;
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::System::WinRT::IUserConsentVerifierInterop;
 
-            let mut unit_id: u32 = 0;
-            let mut identity: WINBIO_IDENTITY = std::mem::zeroed();
-            let mut subfactor: u8 = 0;
-            let mut reject: u32 = 0;
+        init_mta();
+        let hwnd = HWND(hwnd_val as _);
 
-            let result = WinBioIdentify(
-                session,
-                Some(&mut unit_id as *mut u32),
-                Some(&mut identity as *mut WINBIO_IDENTITY),
-                Some(&mut subfactor as *mut u8),
-                Some(&mut reject as *mut u32),
-            );
+        let interop: IUserConsentVerifierInterop =
+            windows::core::factory::<UserConsentVerifier, IUserConsentVerifierInterop>()
+                .map_err(|e| e.to_string())?;
+        let message = HSTRING::from("Pon tu huella para abrir el Gestor de PDFs");
 
-            let _ = WinBioCloseSession(session);
-
-            match result {
-                Ok(_) => Ok(true), // huella reconocida
-                Err(e) => {
-                    let code = e.code();
-                    if code == WINBIO_E_UNKNOWN_ID || code == WINBIO_E_BAD_CAPTURE {
-                        Ok(false) // no reconocida / mala lectura: reintentar
-                    } else {
-                        Err(format!("Error del lector de huella: {e}"))
-                    }
-                }
-            }
-        }
+        let op: IAsyncOperation<UserConsentVerificationResult> =
+            unsafe { interop.RequestVerificationForWindowAsync(hwnd, &message) }
+                .map_err(|e| e.to_string())?;
+        let result = op.get().map_err(|e| e.to_string())?;
+        Ok(result == UserConsentVerificationResult::Verified)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -487,7 +481,7 @@ async fn biometric_available() -> bool {
 
 #[cfg(not(windows))]
 #[tauri::command]
-async fn biometric_verify() -> Result<bool, String> {
+async fn biometric_verify(_window: tauri::WebviewWindow) -> Result<bool, String> {
     Ok(false)
 }
 

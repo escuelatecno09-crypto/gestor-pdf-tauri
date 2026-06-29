@@ -27,11 +27,17 @@ getrandom = "0.2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 
-# Autenticación por huella dactilar mediante el Windows Biometric Framework
-# (WinBio): detecta el lector de huella en concreto y captura sin mostrar el
-# diálogo de credenciales de Windows.
+# Huella dactilar (enfoque mixto):
+#  - WinBio (Win32_Devices_BiometricFramework): detecta el LECTOR físico para
+#    decidir si ofrecer huella o ir directo a la contraseña.
+#  - Windows Hello (Security_Credentials_UI): verifica con la huella de verdad
+#    (la captura propia no funciona en sensores seguros).
 [target."cfg(windows)".dependencies]
 windows = { version = "0.58", features = [
+    "Foundation",
+    "Security_Credentials_UI",
     "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_WinRT",
     "Win32_Devices_BiometricFramework",
 ] }
